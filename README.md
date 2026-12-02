@@ -2,18 +2,33 @@
 
 ## 1. Запуск
 
-Локально: скопировать `.env.example` в `.env`, указать `TELEGRAM_BOT_TOKEN`, затем выполнить `python -m pip install -r requirements.txt` и `python -m ticketbot`.
+Локально:
 
-Облачная версия: [Cloudflare Worker](https://yamal-ticket-monitor.yamal-ticket-monitor.workers.dev), проверка каждые 15 минут.
+```sh
+cp .env.example .env
+```
+
+Укажи `TELEGRAM_BOT_TOKEN` в `.env`, затем выполни:
+
+```sh
+python -m pip install -r requirements.txt
+python -m ticketbot
+```
+
+Локальные подписки хранятся в `data/subscriptions.sqlite3`. Запуск через Docker: `docker compose up -d --build`.
+
+Облачная версия уже работает на [Cloudflare Workers](https://yamal-ticket-monitor.yamal-ticket-monitor.workers.dev). Проверки запускаются каждые 15 минут.
 
 ## 2. ИИ
 
-Grok 4.7 через OpenAI-совместимый шлюз (`GROK_BASE_URL`). Клиент настроен, но логика бота пока его не вызывает.
+Настроен Grok 4.7 через OpenAI-совместимый API-шлюз. Параметры задаются в `.env`: `GROK_API_KEY`, `GROK_BASE_URL`, `GROK_MODEL`. Клиент подключён к приложению, но сейчас ни один сценарий бота его не вызывает; цены и наличие берутся только с сайта Ямала.
 
 ## 3. Telegram
 
-Локально бот подключается через aiogram 3 и polling; в Cloudflare — через webhook. Токен хранится в `.env` или Cloudflare Secrets.
+Локальная версия использует aiogram 3 и получает сообщения через polling. Облачная версия принимает Telegram webhook; токен и секрет webhook хранятся в Cloudflare Secrets. Работа с подписками ведётся по Telegram ID пользователя.
 
 ## 4. Логика
 
-Пользователь выбирает маршрут, дату и тип отслеживания. Подписки разделены по Telegram ID и хранятся в SQLite локально или D1 в облаке. Бот проверяет сайт Ямала через WebSky и сообщает об изменении цены или наличия; ошибка сайта не считается отсутствием билетов.
+Пользователь выбирает город вылета, город прилёта, дату и что отслеживать: наличие, цену или оба параметра. Подписки и шаги диалога сохраняются в SQLite локально или D1 в облаке.
+
+Монитор обращается к публичному поиску WebSky на сайте Ямала. Локально интервал по умолчанию 12 минут (`MONITOR_INTERVAL_MINUTES`, допустимо 10–15), в Cloudflare — 15 минут. При первой успешной проверке бот присылает найденные данные, далее уведомляет об изменении цены или наличия. Ошибка сайта не считается отсутствием билетов.
