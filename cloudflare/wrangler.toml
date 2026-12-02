@@ -1,0 +1,16 @@
+name = "yamal-ticket-monitor"
+main = "src/entry.py"
+compatibility_date = "2026-12-02"
+compatibility_flags = ["python_workers", "disable_python_external_sdk"]
+
+[triggers]
+crons = ["*/15 * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "yamal-ticket-monitor"
+database_id = "0729dc4c-e555-4b3a-acdb-52e07f9591a3"
+migrations_dir = "migrations"
+
+[observability]
+enabled = true
