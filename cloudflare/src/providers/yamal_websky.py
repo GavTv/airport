@@ -1,0 +1,120 @@
+import json
+
+from workers import fetch
+
+
+GRAPHQL_URL = "https://yc.websky.aero/graphql/query/nemo"
+RUN_SEARCH = """
+mutation RunSearch($params: AviaSearchParameters!) {
+  RunGeneralSearch(parameters: $params) { id }
+}
+"""
+SEARCH_RESULTS = """
+query SearchResults($id: ID!) {
+  SearchResult(id: $id) {
+    flightDirections {
+      legs {
+        segments { segment { lowestPriceClassSeatsLeft } }
+        pricesForFareGroups { prices { price { amount currency } } }
+      }
+    }
+  }
+}
+"""
+
+
+class WebSkyProvider:
+    def __init__(self):
+        self.x_token = None
+        self.cookies = None
+
+    async def graphql(self, query: str, variables: dict | None = None) -> dict:
+        headers = {
+            "Origin": "https://yamalaero.ru",
+            "Referer": "https://yamalaero.ru/booking/",
+            "User-Agent": "Mozilla/5.0 (compatible; YamalTicketMonitor/1.0)",
+            "Content-Type": "application/json",
+        }
+        if self.x_token:
+            headers["X-Token"] = self.x_token
+        if self.cookies:
+            headers["Cookie"] = self.cookies
+        response = await fetch(
+            GRAPHQL_URL,
+            method="POST",
+            headers=headers,
+            body=json.dumps({"query": query, "variables": variables or {}}),
+        )
+        if response.status >= 400:
+            raise RuntimeError(f"WebSky returned HTTP {response.status}")
+        token = response.headers.get("X-Token")
+        if token:
+            self.x_token = token
+        try:
+            cookies = response.headers.getSetCookie()
+            pairs = [str(cookie).split(";", 1)[0] for cookie in cookies]
+            if pairs:
+                self.cookies = "; ".join(pairs)
+        except Exception:
+            pass
+        payload = await response.json()
+        if payload.get("errors"):
+            raise RuntimeError("WebSky GraphQL reported an error")
+        if not isinstance(payload.get("data"), dict):
+            raise RuntimeError("WebSky returned malformed data")
+        return payload["data"]
+
+    async def search(self, origin: str, destination: str, travel_date: str) -> dict:
+        await self.graphql("{ __typename }")
+        parameters = {
+            "segments": [{
+                "date": travel_date,
+                "departure": {"iata": origin},
+                "arrival": {"iata": destination},
+            }],
+            "passengers": [{
+                "passengerType": "ADT",
+                "extendedPassengerType": None,
+                "count": 1,
+            }],
+            "currency": "RUB",
+            "ffpMode": False,
+        }
+        result = await self.graphql(RUN_SEARCH, {"params": parameters})
+        search_id = (result.get("RunGeneralSearch") or {}).get("id")
+        if not search_id:
+            raise RuntimeError("WebSky did not return a search identifier")
+        result_data = await self.graphql(SEARCH_RESULTS, {"id": search_id})
+        search_result = result_data.get("SearchResult")
+        if not isinstance(search_result, dict):
+            raise RuntimeError("WebSky did not return search results")
+
+        prices = []
+        seat_counts = []
+        directions = search_result.get("flightDirections")
+        if not isinstance(directions, list):
+            raise RuntimeError("WebSky returned malformed flight results")
+        for direction in directions:
+            for leg in direction.get("legs") or []:
+                leg_prices = []
+                for fare in leg.get("pricesForFareGroups") or []:
+                    for offer in fare.get("prices") or []:
+                        price = offer.get("price") or {}
+                        if price.get("amount") is not None and price.get("currency") == "RUB":
+                            leg_prices.append(round(float(price["amount"])))
+                if not leg_prices:
+                    continue
+                counts = [
+                    segment.get("segment", {}).get("lowestPriceClassSeatsLeft")
+                    for segment in leg.get("segments") or []
+                ]
+                known_counts = [int(value) for value in counts if value is not None]
+                route_seats = min(known_counts) if known_counts else 1
+                if route_seats > 0:
+                    prices.extend(leg_prices)
+                    seat_counts.append(route_seats)
+        return {
+            "available": bool(prices),
+            "min_price_rub": min(prices) if prices else None,
+            "seats_left": max(seat_counts) if seat_counts else 0,
+        }
