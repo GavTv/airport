@@ -1,0 +1,17 @@
+name: yamal-ticket-monitor
+
+services:
+  ticketbot:
+    build: .
+    env_file:
+      - .env
+    environment:
+      DATABASE_PATH: /app/data/subscriptions.sqlite3
+      MONITOR_INTERVAL_MINUTES: ${MONITOR_INTERVAL_MINUTES:-12}
+    restart: unless-stopped
+    init: true
+    volumes:
+      - ticketbot-data:/app/data
+
+volumes:
+  ticketbot-data:
