@@ -54,12 +54,18 @@ jobs:
               {"params": params},
               "RunSearch",
           )
+          if "data" not in created:
+              print(json.dumps({"stage": "RunSearch", "errors": created.get("errors")}, ensure_ascii=False))
+              raise SystemExit("WebSky did not return search data")
           search_id = created["data"]["RunGeneralSearch"]["id"]
           results = graphql(
               "query SearchResults($id: ID!) { SearchResult(id: $id) { flightDirections { legs { segments { segment { lowestPriceClassSeatsLeft } } pricesForFareGroups { prices { price { amount currency } } } } } }",
               {"id": search_id},
               "SearchResults",
           )
+          if "data" not in results:
+              print(json.dumps({"stage": "SearchResults", "errors": results.get("errors")}, ensure_ascii=False))
+              raise SystemExit("WebSky did not return result data")
           search_result = results["data"]["SearchResult"]
           offers = []
           for direction in search_result["flightDirections"]:
