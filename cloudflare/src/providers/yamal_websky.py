@@ -1,4 +1,5 @@
 import json
+import uuid
 
 from workers import fetch
 
@@ -25,18 +26,26 @@ query SearchResults($id: ID!) {
 
 class WebSkyProvider:
     def __init__(self):
-        self.x_token = None
+        self.access_token = None
         self.cookies = None
 
     async def graphql(self, query: str, variables: dict | None = None) -> dict:
         headers = {
             "Origin": "https://yamalaero.ru",
             "Referer": "https://yamalaero.ru/booking/",
-            "User-Agent": "Mozilla/5.0 (compatible; YamalTicketMonitor/1.0)",
+            "User-Agent": (
+                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+                "AppleWebKit/537.36 (KHTML, like Gecko) "
+                "Chrome/130.0.0.0 Safari/537.36"
+            ),
             "Content-Type": "application/json",
+            "Accept-Language": "ru-RU",
+            "X-Currency": "RUB",
+            "X-EventId": str(uuid.uuid4()),
+            "requestUID": str(10_000_000_000_000 + uuid.uuid4().int % 90_000_000_000_000),
         }
-        if self.x_token:
-            headers["X-Token"] = self.x_token
+        if self.access_token:
+            headers["Authorization"] = f"Bearer {self.access_token}"
         if self.cookies:
             headers["Cookie"] = self.cookies
         response = await fetch(
@@ -49,7 +58,7 @@ class WebSkyProvider:
             raise RuntimeError(f"WebSky returned HTTP {response.status}")
         token = response.headers.get("X-Token")
         if token:
-            self.x_token = token
+            self.access_token = token
         try:
             cookies = response.headers.getSetCookie()
             pairs = [str(cookie).split(";", 1)[0] for cookie in cookies]
@@ -67,6 +76,7 @@ class WebSkyProvider:
     async def search(self, origin: str, destination: str, travel_date: str) -> dict:
         await self.graphql("{ __typename }")
         parameters = {
+            "promotionCode": "",
             "segments": [{
                 "date": travel_date,
                 "departure": {"iata": origin},

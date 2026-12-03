@@ -25,6 +25,11 @@ async def run_monitor(env):
     for row in rows:
         key = (row["origin_code"], row["destination_code"], row["travel_date"])
         grouped[key].append(row)
+    logger.info(
+        "Checking %s active subscriptions across %s route-date searches",
+        len(rows),
+        len(grouped),
+    )
 
     for (origin, destination, travel_date), subscriptions in grouped.items():
         try:
@@ -37,16 +42,37 @@ async def run_monitor(env):
                 travel_date,
             )
             continue
+        logger.info(
+            "Ticket search completed for %s → %s on %s: available=%s, min_price_rub=%s",
+            origin,
+            destination,
+            travel_date,
+            snapshot["available"],
+            snapshot["min_price_rub"],
+        )
         for row in subscriptions:
-            message = notification_text(row, snapshot)
-            await d1_run(
-                env.DB,
-                """UPDATE subscriptions SET last_price_rub = ?, last_available = ?
-                   WHERE id = ? AND active = 1""",
-                snapshot["min_price_rub"],
-                int(snapshot["available"]),
-                row["id"],
-            )
+            try:
+                message = notification_text(row, snapshot)
+                if snapshot["min_price_rub"] is None:
+                    await d1_run(
+                        env.DB,
+                        """UPDATE subscriptions SET last_price_rub = NULL, last_available = ?
+                           WHERE id = ? AND active = 1""",
+                        int(snapshot["available"]),
+                        row["id"],
+                    )
+                else:
+                    await d1_run(
+                        env.DB,
+                        """UPDATE subscriptions SET last_price_rub = ?, last_available = ?
+                           WHERE id = ? AND active = 1""",
+                        snapshot["min_price_rub"],
+                        int(snapshot["available"]),
+                        row["id"],
+                    )
+            except Exception:
+                logger.exception("Could not update subscription %s", row["id"])
+                continue
             if message:
                 try:
                     await send_message(env, row["telegram_user_id"], message)

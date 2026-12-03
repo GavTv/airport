@@ -31,4 +31,6 @@ class Default(WorkerEntrypoint):
         return Response("ok")
 
     async def scheduled(self, controller, env, ctx):
-        await run_monitor(env)
+        logger.info("Starting ticket monitor for cron %s", controller.cron)
+        await run_monitor(self.env)
+        logger.info("Ticket monitor finished for cron %s", controller.cron)

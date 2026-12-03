@@ -1,8 +1,11 @@
 def value(obj, key: str):
     try:
-        return obj[key]
+        result = obj[key]
     except (KeyError, TypeError, AttributeError):
-        return getattr(obj, key)
+        result = getattr(obj, key)
+    if type(result).__name__ in {"JsNull", "JsUndefined"}:
+        return None
+    return result
 
 
 async def db_rows(db, sql: str, *params) -> list[dict]:
