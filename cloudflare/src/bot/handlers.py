@@ -65,6 +65,60 @@ async def handle_message(env, message: dict):
         return
 
     state = await get_state(env.DB, user_id)
+    if state and state["step"] in ("origin", "destination"):
+        normalized = " ".join(text.casefold().split())
+        city = next(
+            (
+                (code, name)
+                for code, name in CITIES
+                if normalized in (name.casefold(), code.casefold())
+            ),
+            None,
+        )
+        if city is None:
+            step_name = "вылета" if state["step"] == "origin" else "прилёта"
+            await send_message(
+                env,
+                chat_id,
+                f"Не нашёл такой город. Введи название из списка или выбери город {step_name} кнопкой ниже:",
+                city_keyboard(
+                    "sub:origin" if state["step"] == "origin" else "sub:destination",
+                    CITIES,
+                ),
+            )
+            return
+
+        code, name = city
+        if state["step"] == "origin":
+            state["data"].update({"origin_code": code, "origin_name": name})
+            await save_state(env.DB, user_id, "destination", state["data"])
+            await send_message(
+                env,
+                chat_id,
+                f"Вылет из: {name}\nВыбери или введи город прилёта:",
+                city_keyboard("sub:destination", CITIES),
+            )
+            return
+
+        if code == state["data"].get("origin_code"):
+            await send_message(
+                env,
+                chat_id,
+                "Город прилёта должен отличаться от города вылета. Выбери другой город:",
+                city_keyboard("sub:destination", CITIES),
+            )
+            return
+        state["data"].update({"destination_code": code, "destination_name": name})
+        await save_state(env.DB, user_id, "travel_date", state["data"])
+        await send_message(
+            env,
+            chat_id,
+            f"Маршрут: {state['data']['origin_name']} → {name}\n"
+            "Введи дату вылета в формате ГГГГ-ММ-ДД, например 2026-12-03.\n"
+            "Отмена: /cancel",
+        )
+        return
+
     if state and state["step"] == "travel_date":
         try:
             travel_date = date.fromisoformat(text)
