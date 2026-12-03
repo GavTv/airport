@@ -1,0 +1,74 @@
+name: Проверка поиска билетов
+
+on:
+  workflow_dispatch:
+
+jobs:
+  search:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Проверить живую выдачу WebSky
+        run: |
+          python - <<'PY'
+          import json
+          import random
+          import uuid
+          from urllib.request import Request, urlopen
+
+          endpoint = "https://yc.websky.aero/graphql/query/nemo"
+          headers = {
+              "Origin": "https://yamalaero.ru",
+              "Referer": "https://yamalaero.ru/booking/",
+              "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+              "Accept": "*/*",
+              "Accept-Language": "ru",
+              "Content-Type": "application/json",
+              "sec-ch-ua": '"Chromium";v="158", "Not.A/Brand";v="24", "Google Chrome";v="158"',
+              "sec-ch-ua-mobile": "?0",
+              "sec-ch-ua-platform": '"Windows"',
+              "X-Currency": "RUB",
+              "X-EventId": str(uuid.uuid4()),
+          }
+
+          def graphql(query, variables=None, operation=None):
+              headers["requestUID"] = str(2161571 * int(0x267A04E * random.random()) + 0xB3A73CE2FF2)
+              body = {"query": query, "variables": variables or {}}
+              if operation:
+                  body["operationName"] = operation
+              request = Request(endpoint, data=json.dumps(body).encode(), headers=headers)
+              with urlopen(request, timeout=30) as response:
+                  token = response.headers.get("X-Token")
+                  if token:
+                      headers["Authorization"] = f"Bearer {token}"
+                  return json.load(response)
+
+          graphql("{ __typename }")
+          params = {
+              "promotionCode": "",
+              "ffpMode": False,
+              "segments": [{"date": "2026-12-09", "departure": {"iata": "MOW"}, "arrival": {"iata": "SVX"}}],
+              "passengers": [{"passengerType": "ADT", "extendedPassengerType": None, "count": 1}],
+          }
+          created = graphql(
+              "mutation RunSearch($params: AviaSearchParameters!) { RunGeneralSearch(parameters: $params) { id } }",
+              {"params": params},
+              "RunSearch",
+          )
+          search_id = created["data"]["RunGeneralSearch"]["id"]
+          results = graphql(
+              "query SearchResults($id: ID!) { SearchResult(id: $id) { flightDirections { legs { segments { segment { lowestPriceClassSeatsLeft } } pricesForFareGroups { prices { price { amount currency } } } } } }",
+              {"id": search_id},
+              "SearchResults",
+          )
+          search_result = results["data"]["SearchResult"]
+          offers = []
+          for direction in search_result["flightDirections"]:
+              for leg in direction["legs"]:
+                  prices = [offer["price"]["amount"] for group in leg["pricesForFareGroups"] for offer in group["prices"] if offer["price"]["currency"] == "RUB"]
+                  seats = [segment["segment"]["lowestPriceClassSeatsLeft"] for segment in leg["segments"]]
+                  if prices:
+                      offers.append({"prices_rub": prices, "seats_per_segment": seats})
+          print(json.dumps({"search_id": search_id, "offers": offers}, ensure_ascii=False))
+          if not offers:
+              raise SystemExit("WebSky returned no priced offers")
+          PY

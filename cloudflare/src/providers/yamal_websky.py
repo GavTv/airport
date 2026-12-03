@@ -1,4 +1,5 @@
 import json
+import random
 import uuid
 
 from workers import fetch
@@ -34,15 +35,24 @@ class WebSkyProvider:
             "Origin": "https://yamalaero.ru",
             "Referer": "https://yamalaero.ru/booking/",
             "User-Agent": (
-                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
                 "AppleWebKit/537.36 (KHTML, like Gecko) "
-                "Chrome/130.0.0.0 Safari/537.36"
+                "Chrome/158.0.0.0 Safari/537.36"
             ),
+            "Accept": "*/*",
             "Content-Type": "application/json",
-            "Accept-Language": "ru-RU",
+            "Accept-Language": "ru",
+            "sec-ch-ua": (
+                '"Chromium";v="158", "Not.A/Brand";v="24", '
+                '"Google Chrome";v="158"'
+            ),
+            "sec-ch-ua-mobile": "?0",
+            "sec-ch-ua-platform": '"Windows"',
             "X-Currency": "RUB",
             "X-EventId": str(uuid.uuid4()),
-            "requestUID": str(10_000_000_000_000 + uuid.uuid4().int % 90_000_000_000_000),
+            "requestUID": str(
+                2_161_571 * int(0x267A04E * random.random()) + 0xB3A73CE2FF2
+            ),
         }
         if self.access_token:
             headers["Authorization"] = f"Bearer {self.access_token}"
