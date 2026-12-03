@@ -28,13 +28,9 @@ def notification_text(row: dict, snapshot: dict) -> str | None:
                     if snapshot["seats_left"] else ""
                 )
                 details.append(f"Появились билеты.{seats}")
-            else:
-                details.append("Билеты больше не отображаются в поиске.")
         price = snapshot["min_price_rub"]
-        if row["track_price"] and previous_price != price:
-            if price is None:
-                details.append("Предложения с ценой больше не отображаются.")
-            elif previous_price is None:
+        if row["track_price"] and snapshot["available"] and previous_price != price:
+            if previous_price is None:
                 details.append(f"Появилась цена от {price:,} ₽.".replace(",", " "))
             else:
                 details.append(

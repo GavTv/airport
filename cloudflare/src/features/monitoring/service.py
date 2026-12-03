@@ -17,7 +17,7 @@ async def run_monitor(env):
         """SELECT id, telegram_user_id, origin_code, origin_name,
                   destination_code, destination_name, travel_date,
                   track_availability, track_price, last_price_rub, last_available,
-                  pending_missing_count
+                  pending_missing_count, pending_available_count
            FROM subscriptions WHERE active = 1 AND travel_date >= ?
            ORDER BY travel_date, id""",
         moscow_today().isoformat(),
@@ -52,18 +52,24 @@ async def run_monitor(env):
             snapshot["min_price_rub"],
         )
         for row in subscriptions:
-            if not snapshot["available"] and row["last_available"] == 1:
+            if row["last_available"] is not None and int(snapshot["available"]) != row["last_available"]:
+                counter = (
+                    "pending_available_count"
+                    if snapshot["available"] else "pending_missing_count"
+                )
                 try:
-                    if row["pending_missing_count"] < 1:
+                    if row[counter] < 1:
                         await d1_run(
                             env.DB,
                             """UPDATE subscriptions
-                               SET pending_missing_count = pending_missing_count + 1
+                               SET pending_missing_count = ?, pending_available_count = ?
                                WHERE id = ? AND active = 1""",
+                            0 if snapshot["available"] else row["pending_missing_count"] + 1,
+                            row["pending_available_count"] + 1 if snapshot["available"] else 0,
                             row["id"],
                         )
                         logger.info(
-                            "Holding availability for subscription %s after first empty search",
+                            "Holding availability transition for subscription %s after first search",
                             row["id"],
                         )
                         continue
@@ -79,7 +85,8 @@ async def run_monitor(env):
                     await d1_run(
                         env.DB,
                         """UPDATE subscriptions SET last_price_rub = NULL,
-                           last_available = ?, pending_missing_count = 0
+                           last_available = ?, pending_missing_count = 0,
+                           pending_available_count = 0
                            WHERE id = ? AND active = 1""",
                         int(snapshot["available"]),
                         row["id"],
@@ -88,7 +95,7 @@ async def run_monitor(env):
                     await d1_run(
                         env.DB,
                         """UPDATE subscriptions SET last_price_rub = ?, last_available = ?,
-                           pending_missing_count = 0
+                           pending_missing_count = 0, pending_available_count = 0
                            WHERE id = ? AND active = 1""",
                         snapshot["min_price_rub"],
                         int(snapshot["available"]),

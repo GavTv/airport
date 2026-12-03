@@ -18,6 +18,7 @@ async def db_rows(db, sql: str, *params) -> list[dict]:
         "destination_code", "destination_name", "travel_date",
         "track_availability", "track_price", "last_price_rub",
         "last_available", "step", "data_json", "pending_missing_count",
+        "pending_available_count",
     )
     rows = []
     for row in results:
