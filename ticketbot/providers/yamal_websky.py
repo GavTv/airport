@@ -182,9 +182,7 @@ class YamalWebSkyProvider:
         if not isinstance(directions, list):
             raise TicketProviderError("Yamal returned malformed flight results")
         if not directions:
-            raise TicketProviderError(
-                "Yamal returned no flight directions; search result is inconclusive"
-            )
+            return TicketSnapshot(available=False, min_price_rub=None, seats_left=0)
 
         for direction in directions:
             for leg in direction.get("legs") or []:

@@ -115,9 +115,7 @@ class WebSkyProvider:
         if not isinstance(directions, list):
             raise RuntimeError("WebSky returned malformed flight results")
         if not directions:
-            raise RuntimeError(
-                "WebSky returned no flight directions; treating the search as inconclusive"
-            )
+            return {"available": False, "min_price_rub": None, "seats_left": 0}
         for direction in directions:
             for leg in direction.get("legs") or []:
                 leg_prices = []
