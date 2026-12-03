@@ -59,7 +59,18 @@ jobs:
               raise SystemExit("WebSky did not return search data")
           search_id = created["data"]["RunGeneralSearch"]["id"]
           results = graphql(
-              "query SearchResults($id: ID!) { SearchResult(id: $id) { flightDirections { legs { segments { segment { lowestPriceClassSeatsLeft } } pricesForFareGroups { prices { price { amount currency } } } } } }",
+              """
+              query SearchResults($id: ID!) {
+                SearchResult(id: $id) {
+                  flightDirections {
+                    legs {
+                      segments { segment { lowestPriceClassSeatsLeft } }
+                      pricesForFareGroups { prices { price { amount currency } } }
+                    }
+                  }
+                }
+              }
+              """,
               {"id": search_id},
               "SearchResults",
           )
