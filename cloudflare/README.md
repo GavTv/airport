@@ -1,6 +1,6 @@
 # Размещение в Cloudflare Workers
 
-Worker написан на Python. Он принимает Telegram updates через webhook и хранит подписки в D1. GitHub Actions раз в 15 минут ищет билеты на сайте Ямала и отправляет снимки данных в защищённый endpoint Worker; Worker обновляет D1 и отправляет уведомления.
+Worker написан на Python. Он принимает Telegram updates через webhook и хранит подписки в D1. GitHub Actions раз в 30 минут ищет билеты на сайте Ямала и отправляет снимки данных в защищённый endpoint Worker; Worker обновляет D1 и отправляет уведомления.
 
 Текущий Worker: `https://yamal-ticket-monitor.yamal-ticket-monitor.workers.dev`. D1, secrets и webhook уже подключены.
 
@@ -12,7 +12,7 @@ Worker написан на Python. Он принимает Telegram updates че
 - `src/features/monitoring/` — получение маршрутов, сохранение результатов и тексты уведомлений.
 - `src/providers/` — запросы к WebSky.
 - `src/shared/` — работа с D1 и дата по московскому времени.
-- `.github/workflows/monitor.yml` — запуск проверки каждые 15 минут.
+- `.github/workflows/monitor.yml` — запуск проверки каждые 30 минут.
 
 ## Первичная настройка
 
@@ -57,6 +57,6 @@ Worker написан на Python. Он принимает Telegram updates че
 
 Не добавляй токен и секрет webhook в Git. Проверка состояния Worker: `https://<WORKER>.workers.dev/health`.
 
-Для GitHub Actions создай один случайный `MONITOR_SHARED_SECRET`: сохрани его в Cloudflare через `npx wrangler secret put MONITOR_SHARED_SECRET --config cloudflare/wrangler.toml`, а затем добавь такое же значение в GitHub Actions secrets репозитория под именем `MONITOR_SHARED_SECRET`. Workflow запустится автоматически каждые 15 минут; его можно запустить вручную на вкладке Actions.
+Для GitHub Actions создай один случайный `MONITOR_SHARED_SECRET`: сохрани его в Cloudflare через `npx wrangler secret put MONITOR_SHARED_SECRET --config cloudflare/wrangler.toml`, а затем добавь такое же значение в GitHub Actions secrets репозитория под именем `MONITOR_SHARED_SECRET`. Workflow запустится автоматически каждые 30 минут; его можно запустить вручную на вкладке Actions.
 
 Локальная версия на `aiogram` и SQLite остаётся самостоятельной. Python runtime Workers и D1 описаны в [документации Cloudflare](https://developers.cloudflare.com/workers/languages/python/).
