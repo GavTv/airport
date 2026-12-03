@@ -207,7 +207,7 @@ async def handle_callback(env, callback: dict):
             message_id,
             f"Подписка сохранена: {route['origin_name']} → {route['destination_name']}\n"
             f"Дата: {date.fromisoformat(route['travel_date']):%d.%m.%Y}\n\n"
-            "Буду проверять билеты примерно каждые 15 минут и сообщать об изменении "
+            "Буду проверять билеты примерно каждые 30 минут и сообщать об изменении "
             "наличия или цены.",
             main_menu(),
         )

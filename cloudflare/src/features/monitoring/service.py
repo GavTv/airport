@@ -82,6 +82,16 @@ async def _apply_snapshot(env, subscriptions: list[dict], snapshot: dict):
                 continue
         try:
             message = notification_text(row, snapshot)
+        except Exception:
+            logger.exception("Could not build notification for subscription %s", row["id"])
+            continue
+        if message:
+            try:
+                await send_message(env, row["telegram_user_id"], message)
+            except Exception:
+                logger.exception("Could not notify Telegram subscription %s", row["id"])
+                continue
+        try:
             if snapshot["min_price_rub"] is None:
                 await d1_run(
                     env.DB,
@@ -104,9 +114,3 @@ async def _apply_snapshot(env, subscriptions: list[dict], snapshot: dict):
                 )
         except Exception:
             logger.exception("Could not update subscription %s", row["id"])
-            continue
-        if message:
-            try:
-                await send_message(env, row["telegram_user_id"], message)
-            except Exception:
-                logger.exception("Could not notify Telegram subscription %s", row["id"])

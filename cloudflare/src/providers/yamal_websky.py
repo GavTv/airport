@@ -133,10 +133,11 @@ class WebSkyProvider:
                     for segment in leg.get("segments") or []
                 ]
                 known_counts = [int(value) for value in counts if value is not None]
-                route_seats = min(known_counts) if known_counts else 1
-                if route_seats > 0:
+                route_seats = min(known_counts) if known_counts else None
+                if route_seats is None or route_seats > 0:
                     prices.extend(leg_prices)
-                    seat_counts.append(route_seats)
+                    if route_seats is not None:
+                        seat_counts.append(route_seats)
         if not prices:
             raise RuntimeError(
                 "WebSky returned no priced offers; treating the search as inconclusive"
@@ -144,5 +145,5 @@ class WebSkyProvider:
         return {
             "available": bool(prices),
             "min_price_rub": min(prices) if prices else None,
-            "seats_left": max(seat_counts) if seat_counts else 0,
+            "seats_left": max(seat_counts) if seat_counts else None,
         }
