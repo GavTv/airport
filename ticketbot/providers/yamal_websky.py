@@ -5,6 +5,8 @@ from datetime import date
 from typing import Any
 
 import aiohttp
+import random
+import uuid
 
 
 GRAPHQL_URL = "https://yc.websky.aero/graphql/query/nemo"
@@ -62,10 +64,18 @@ class YamalWebSkyProvider:
                 "Origin": "https://yamalaero.ru",
                 "Referer": "https://yamalaero.ru/booking/",
                 "User-Agent": (
-                    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
                     "AppleWebKit/537.36 (KHTML, like Gecko) "
-                    "Chrome/130.0.0.0 Safari/537.36"
+                    "Chrome/158.0.0.0 Safari/537.36"
                 ),
+                "Accept": "*/*",
+                "Accept-Language": "ru",
+                "sec-ch-ua": (
+                    '"Chromium";v="158", "Not.A/Brand";v="24", '
+                    '"Google Chrome";v="158"'
+                ),
+                "sec-ch-ua-mobile": "?0",
+                "sec-ch-ua-platform": '"Windows"',
             },
         )
         await self._graphql("{ __typename }")
@@ -77,19 +87,32 @@ class YamalWebSkyProvider:
             self._session = None
 
     async def _graphql(
-        self, query: str, variables: dict[str, Any] | None = None
+        self,
+        query: str,
+        variables: dict[str, Any] | None = None,
+        operation_name: str | None = None,
     ) -> dict[str, Any]:
         if self._session is None:
             raise TicketProviderError("Provider session is not open")
 
-        headers = {"Content-Type": "application/json"}
+        headers = {
+            "Content-Type": "application/json",
+            "X-Currency": "RUB",
+            "X-EventId": str(uuid.uuid4()),
+            "requestUID": str(
+                2_161_571 * int(0x267A04E * random.random()) + 0xB3A73CE2FF2
+            ),
+        }
         if self._x_token:
-            headers["X-Token"] = self._x_token
+            headers["Authorization"] = f"Bearer {self._x_token}"
+        payload = {"query": query, "variables": variables or {}}
+        if operation_name:
+            payload["operationName"] = operation_name
 
         try:
             async with self._session.post(
                 GRAPHQL_URL,
-                json={"query": query, "variables": variables or {}},
+                json=payload,
                 headers=headers,
             ) as response:
                 if response.status >= 400:
@@ -138,13 +161,17 @@ class YamalWebSkyProvider:
             "currency": "RUB",
             "ffpMode": False,
         }
-        search_data = await self._graphql(_RUN_SEARCH, {"params": parameters})
+        search_data = await self._graphql(
+            _RUN_SEARCH, {"params": parameters}, "RunSearch"
+        )
         result = search_data.get("RunGeneralSearch")
         search_id = result.get("id") if isinstance(result, dict) else None
         if not search_id:
             raise TicketProviderError("Yamal did not return a search identifier")
 
-        result_data = await self._graphql(_SEARCH_RESULTS, {"id": search_id})
+        result_data = await self._graphql(
+            _SEARCH_RESULTS, {"id": search_id}, "SearchResults"
+        )
         search_result = result_data.get("SearchResult")
         if not isinstance(search_result, dict):
             raise TicketProviderError("Yamal did not return search results")

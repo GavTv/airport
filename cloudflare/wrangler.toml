@@ -3,9 +3,6 @@ main = "src/entry.py"
 compatibility_date = "2026-12-02"
 compatibility_flags = ["python_workers", "disable_python_external_sdk"]
 
-[triggers]
-crons = ["*/15 * * * *"]
-
 [[d1_databases]]
 binding = "DB"
 database_name = "yamal-ticket-monitor"
