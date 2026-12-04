@@ -109,8 +109,7 @@ class WebSkyProvider:
         if not isinstance(search_result, dict):
             raise RuntimeError("WebSky did not return search results")
 
-        prices = []
-        seat_counts = []
+        offers = []
         directions = search_result.get("flightDirections")
         if not isinstance(directions, list):
             raise RuntimeError("WebSky returned malformed flight results")
@@ -133,15 +132,17 @@ class WebSkyProvider:
                 known_counts = [int(value) for value in counts if value is not None]
                 route_seats = min(known_counts) if known_counts else None
                 if route_seats is None or route_seats > 0:
-                    prices.extend(leg_prices)
-                    if route_seats is not None:
-                        seat_counts.append(route_seats)
-        if not prices:
+                    offers.extend((price, route_seats) for price in leg_prices)
+        if not offers:
             raise RuntimeError(
                 "WebSky returned no priced offers; treating the search as inconclusive"
             )
+        min_price = min(price for price, _ in offers)
+        cheapest_offer_seats = [
+            seats for price, seats in offers if price == min_price and seats is not None
+        ]
         return {
-            "available": bool(prices),
-            "min_price_rub": min(prices) if prices else None,
-            "seats_left": max(seat_counts) if seat_counts else None,
+            "available": True,
+            "min_price_rub": min_price,
+            "seats_left": max(cheapest_offer_seats) if cheapest_offer_seats else None,
         }

@@ -12,7 +12,10 @@ def notification_text(row: dict, snapshot: dict) -> str | None:
         if row["track_availability"]:
             availability = "места есть" if snapshot["available"] else "места не найдены"
             if snapshot["seats_left"]:
-                availability += f" (отображается мест: {snapshot['seats_left']})"
+                availability += (
+                    f" (в самом дешёвом тарифе найденного варианта: "
+                    f"{snapshot['seats_left']} мест)"
+                )
             details.append(f"Сейчас: {availability}.")
         if row["track_price"]:
             price = snapshot["min_price_rub"]
@@ -24,7 +27,8 @@ def notification_text(row: dict, snapshot: dict) -> str | None:
         if row["track_availability"] and previous_available != int(snapshot["available"]):
             if snapshot["available"]:
                 seats = (
-                    f" Доступно мест в классе: {snapshot['seats_left']}."
+                    f" В самом дешёвом тарифе найденного варианта: "
+                    f"{snapshot['seats_left']} мест."
                     if snapshot["seats_left"] else ""
                 )
                 details.append(f"Появились билеты.{seats}")

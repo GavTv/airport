@@ -176,14 +176,13 @@ class YamalWebSkyProvider:
         if not isinstance(search_result, dict):
             raise TicketProviderError("Yamal did not return search results")
 
-        prices: list[int] = []
-        available_route_seats: list[int] = []
         directions = search_result.get("flightDirections")
         if not isinstance(directions, list):
             raise TicketProviderError("Yamal returned malformed flight results")
         if not directions:
             return TicketSnapshot(available=False, min_price_rub=None, seats_left=0)
 
+        offers: list[tuple[int, int | None]] = []
         for direction in directions:
             for leg in direction.get("legs") or []:
                 leg_prices: list[int] = []
@@ -202,17 +201,18 @@ class YamalWebSkyProvider:
                 known_counts = [int(value) for value in seat_counts if value is not None]
                 route_seats = min(known_counts) if known_counts else None
                 if route_seats is None or route_seats > 0:
-                    prices.extend(leg_prices)
-                    if route_seats is not None:
-                        available_route_seats.append(route_seats)
+                    offers.extend((price, route_seats) for price in leg_prices)
 
-        is_available = bool(prices)
-        if not is_available:
+        if not offers:
             raise TicketProviderError(
                 "Yamal returned no priced offers; search result is inconclusive"
             )
+        min_price = min(price for price, _ in offers)
+        cheapest_offer_seats = [
+            seats for price, seats in offers if price == min_price and seats is not None
+        ]
         return TicketSnapshot(
-            available=is_available,
-            min_price_rub=min(prices) if prices else None,
-            seats_left=max(available_route_seats) if available_route_seats else None,
+            available=True,
+            min_price_rub=min_price,
+            seats_left=max(cheapest_offer_seats) if cheapest_offer_seats else None,
         )

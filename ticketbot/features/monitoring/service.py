@@ -34,7 +34,10 @@ def _build_notification(
         if subscription["track_availability"]:
             availability = "места есть" if snapshot.available else "места не найдены"
             if snapshot.seats_left:
-                availability += f" (отображается мест: {snapshot.seats_left})"
+                availability += (
+                    f" (в самом дешёвом тарифе найденного варианта: "
+                    f"{snapshot.seats_left} мест)"
+                )
             details.append(f"Сейчас: {availability}.")
         if subscription["track_price"]:
             if snapshot.min_price_rub is None:
@@ -44,7 +47,11 @@ def _build_notification(
     else:
         if subscription["track_availability"] and previous_available != int(snapshot.available):
             if snapshot.available:
-                seats = f" Доступно мест в классе: {snapshot.seats_left}." if snapshot.seats_left else ""
+                seats = (
+                    f" В самом дешёвом тарифе найденного варианта: "
+                    f"{snapshot.seats_left} мест."
+                    if snapshot.seats_left else ""
+                )
                 details.append(f"Появились билеты.{seats}")
             else:
                 details.append("Билеты больше не отображаются в поиске.")
