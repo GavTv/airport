@@ -25,6 +25,18 @@ async def run() -> None:
             response.raise_for_status()
             searches = (await response.json()).get("searches") or []
 
+        target = {
+            "origin_code": os.environ.get("MONITOR_ORIGIN_CODE", "").strip().upper(),
+            "destination_code": os.environ.get("MONITOR_DESTINATION_CODE", "").strip().upper(),
+            "travel_date": os.environ.get("MONITOR_TRAVEL_DATE", "").strip(),
+        }
+        if any(target.values()):
+            if not all(target.values()):
+                raise RuntimeError("All three target search fields are required")
+            if target not in searches:
+                raise RuntimeError("The target route has no active subscription")
+            searches = [target]
+
         if not searches:
             print("No active searches")
             return

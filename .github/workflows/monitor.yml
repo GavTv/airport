@@ -2,8 +2,21 @@ name: Мониторинг билетов
 
 on:
   schedule:
-    - cron: "*/30 * * * *"
+    - cron: "*/15 * * * *"
   workflow_dispatch:
+    inputs:
+      origin_code:
+        description: IATA code for a targeted live check
+        required: true
+        type: string
+      destination_code:
+        description: IATA code for a targeted live check
+        required: true
+        type: string
+      travel_date:
+        description: Flight date in YYYY-MM-DD format
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -29,3 +42,6 @@ jobs:
         run: python -m ticketbot.features.monitoring.github_runner
         env:
           MONITOR_SHARED_SECRET: ${{ secrets.MONITOR_SHARED_SECRET }}
+          MONITOR_ORIGIN_CODE: ${{ github.event.inputs.origin_code }}
+          MONITOR_DESTINATION_CODE: ${{ github.event.inputs.destination_code }}
+          MONITOR_TRAVEL_DATE: ${{ github.event.inputs.travel_date }}
